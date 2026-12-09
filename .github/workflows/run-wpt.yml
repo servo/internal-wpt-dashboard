@@ -37,7 +37,8 @@ jobs:
       - name: Prep test environment
         run: |
           sudo apt update
-          sudo apt install -qy --no-install-recommends mesa-vulkan-drivers
+          sudo apt install -qy --no-install-recommends mesa-vulkan-drivers earlyoom
+          sudo systemctl stop earlyoom
       - name: Download latest nightly
         run: |
           ./mach bootstrap --skip-nextest --skip-lints
@@ -53,6 +54,10 @@ jobs:
         working-directory: servo
       - name: Run tests
         run: |
+          # Early OOM modeled after https://github.com/web-platform-tests/wpt/blob/c0f2b11f490d5849bf4d48c276b68681e894b1fb/tools/ci/run_tc.py#L126-L132
+          sudo earlyoom -p --prefer='^servoshell$' --avoid=python &
+          earlyoom_pid=$!
+          trap 'sudo kill "$earlyoom_pid" 2>/dev/null || true' EXIT
           ./mach test-wpt \
             --release ${WPT_LAYOUT_FLAG} \
             --log-wptreport=wpt-report-${{ matrix.chunk_id }}.json \
